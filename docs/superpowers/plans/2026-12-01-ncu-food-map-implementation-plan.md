@@ -16,7 +16,7 @@ React、Vite、TypeScript、Node.js 22 LTS（本機至少 22.12）、npm、Fireb
 
 **Spec**
 
-[第一版設計稿](../specs/2026-12-01-ncu-food-map-design.md) · [共用進度表](./2026-12-01-ncu-food-map-progress.md)
+[第一版設計稿](../specs/2026-12-01-ncu-food-map-design.md) · [共用進度表](./2026-12-01-ncu-food-map-progress.md) · [Google 服務支線交接](./2026-12-01-google-services-handoff.md)
 
 ## Global Constraints
 
@@ -51,6 +51,19 @@ flowchart LR
 - **營業過濾**每輪開始做一次整批候選查詢。由後端用台灣時間比對營業時段，符合才寫入當輪候選店家 ID。針對投票期間有開關店變更的店排程重新檢查，只更新受影響的店。提交時重新核對選到的店，結算時重查已得票的唯一店家。門市詳細時段在開啟店卡時按需查詢。這些額外查詢要納入正式試用的用量估算。
 - **狀態順序** `lobby → preparing → voting → closing → completed / no_result`。查店失敗或沒有已知營業中的店時，房間回到 `lobby`，由房主查看訊息。完成抽籤前離線的人重連後讀回已存在的結果。
 
+### 主線與 Google 服務支線
+
+以下的「主線」是產品實作工作。每階段可以各開短分支，驗收後合入 `main`。Google 服務用 `integration/google-services`。兩邊以交接文件定義的介面對接。V01 先把共用介面和測試替身接到本機，Google 支線也可同時做雲端設定和店家資料核對。
+
+| 邊界 | 主線 | Google 服務支線 |
+| --- | --- | --- |
+| 帳號與房間 | Firebase SDK 的產品流程、Firestore 權限與狀態、Emulator 測試 | 試用 Firebase 專案、Google 登入提供者與網域、Hosting、Functions、Firestore 的環境配置 |
+| 店家與地圖 | 版本控管清單的格式、營業篩選及人工備援、測試店家、選店和地圖頁 | Google Maps 底圖元件、Places API 資料轉換、分店及 Place ID 核對結果 |
+| 任務 | 截止時間、待投遞紀錄、結算規則及可推進時間的測試佇列 | Cloud Tasks 投遞介面、雲端佇列和重試／權限配置、補結算的雲端排程 |
+| 試用 | V07 完成四帳號本機驗收 | G01～G03 完成 Google 端驗收，I01 共同接上試用環境 |
+
+`fixture` 模式使用測試店家、替代地圖及本機任務佇列，固定使用 `demo-nseekingfoodu`。V01～V07 的完成條件都以該模式驗證。試用建置明確選擇 `google` 模式，所需配置缺漏時清楚報錯。I01 是兩條線唯一的共同交付門檻。
+
 ### 資料與權限
 
 | 資料 | 路徑 | 誰可讀寫 |
@@ -76,8 +89,10 @@ flowchart LR
 | `web/src/room/RoomPage.tsx`、`web/src/room/countdown.ts`、`web/src/room/Wheel.tsx` | 房間、倒數與輪盤 |
 | `web/src/ratings/PineconeRating.tsx`、`web/src/ratings/TrendingList.tsx` | 評分與榜單 |
 | `functions/package.json`、`functions/package-lock.json`、`functions/tsconfig.json`、`functions/src/index.ts`、`functions/src/contracts.ts` | 獨立可部署的函式套件、匯出入口與資料契約 |
-| `functions/src/social.ts`、`functions/src/catalog/restaurants.ts`、`functions/src/catalog/opening-hours.ts`、`functions/src/catalog/places.ts` | 好友命令、店家資料與營業狀態 |
+| `functions/src/social.ts`、`functions/src/catalog/restaurants.ts`、`functions/src/catalog/opening-hours.ts` | 好友命令、自有店家資料及營業資格規則，主線維護 |
 | `functions/src/rooms.ts`、`functions/src/draw.ts`、`functions/src/room-tasks.ts`、`functions/src/ratings.ts` | 房間與票券、抽籤、任務重試與松果榜 |
+| `functions/src/catalog/place-provider.ts`、`functions/src/task-dispatcher.ts`、`web/src/map/map-surface.ts` | 共用介面，主線 V01 建立，Google 支線實作依賴這些介面 |
+| `functions/src/integrations/google/`、`web/src/integrations/google/`、`docs/runbooks/google-services.md` | Google 服務支線的程式與環境設定文件 |
 | `tests/unit/`、`tests/integration/`、`tests/e2e/` | 純規則、模擬器以及多瀏覽器驗收 |
 
 ### 函式契約
@@ -88,7 +103,7 @@ flowchart LR
 | --- | --- |
 | `ensureProfile` | `{displayName: string} → {uid, friendCode}` |
 | `requestFriend`、`acceptFriend` | `{friendCode} → {inviteId}`、`{inviteId} → {friendUid}` |
-| `listRestaurants`、`getRestaurantDetails` | `{} → {restaurants: Candidate[]}`、`{restaurantId} → {lat, lng, hoursText, status}` |
+| `listRestaurants`、`getRestaurantDetails` | `{} → {restaurants: Candidate[]}`、`{restaurantId} → {position, hoursText, status}`。`position` 和 `hoursText` 可為 `null` |
 | `createRoom`、`joinRoom` | `{friendUids: string[], requestId: string} → {roomId}`、`{inviteId} → {roomId}` |
 | `beginRound` | `{roomId} → {phase, serverNowMs, deadlineAtMs?, startError?}`。開始失敗時，`startError` 為 `NO_OPEN_RESTAURANTS` 或 `AVAILABILITY_UNAVAILABLE` |
 | `getRoundClock` | `{roomId} → {serverNowMs, deadlineAtMs}` |
@@ -116,15 +131,15 @@ flowchart LR
 
 ### V01｜可在本機啟動的專案
 
-**檔案** `package.json`、`package-lock.json`、`.gitignore`、`README.md`、`firebase.json`、`firestore.rules`、`firestore.indexes.json`、`web/` 和 `functions/` 的套件設定及入口、`tests/integration/bootstrap.test.ts`。
+**檔案** `package.json`、`package-lock.json`、`.gitignore`、`README.md`、`firebase.json`、`firestore.rules`、`firestore.indexes.json`、`web/` 和 `functions/` 的套件設定及入口、`tests/integration/bootstrap.test.ts`，以及 [交接文件](./2026-12-01-google-services-handoff.md) 列出的共用介面檔案。三個最小測試替身放在 `functions/src/catalog/fixture-place-provider.ts`、`functions/src/fixture-task-dispatcher.ts`、`web/src/map/FixtureMapSurface.tsx`，由 V03 和 V05 擴充驗收情境。
 
-**介面** `web/src/lib/firebase.ts` 匯出 `auth`、`db`、`functions`。`functions/src/index.ts` 匯出 `health({}) → {ok: true}`。模擬器專案固定 `demo-nseekingfoodu`。
+**介面** `web/src/lib/firebase.ts` 匯出 `auth`、`db`、`functions`。`functions/src/index.ts` 匯出 `health({}) → {ok: true}`。模擬器專案固定 `demo-nseekingfoodu`。先匯出 `PlaceDataProvider`、`TaskDispatcher` 和 `MapSurfaceProps`，接上測試替身。
 
-- [ ] 建立套件和測試接線，增加 smoke 入口測試。`health()` 須為 `{ok: true}`，尚未登入時讀房間須被拒絕。
+- [ ] 建立套件和測試接線，增加 smoke 入口測試。`health()` 須為 `{ok: true}`，尚未登入時讀房間須被拒絕。以沒有 Google 金鑰的環境驗證測試店家、替代地圖和測試佇列能啟動。
 - [ ] 跑 `npm run test:integration -- tests/integration/bootstrap.test.ts`，確認缺少 health 或規則時測試失敗。
-- [ ] 接好 Vite、Firebase 模擬器和部署設定，使用預設拒絕的 Firestore Rules。建好 `README.md` 內的本機啟動指令與環境變數範例。
+- [ ] 接好 Vite、Firebase 模擬器、共用介面和測試替身，使用預設拒絕的 Firestore Rules。建好 `README.md` 內的本機啟動指令與環境變數範例。
 - [ ] 重跑 smoke 和 `npm run check`，確認網頁可開啟、建置成功，模擬器對開發流程不需要正式 Maps 金鑰。
-- [ ] 提交 `chore: bootstrap local web and firebase app`，更新 V01 的驗證證據。
+- [ ] 提交 `chore: bootstrap local web and firebase app`，更新 V01 的驗證證據，記下 Google 支線合用的介面 commit。
 
 ### V02｜帳號、好友與站內邀請
 
@@ -140,21 +155,21 @@ flowchart LR
 
 ### V03｜店家清單、地圖與營業判斷
 
-**檔案** `functions/src/catalog/restaurants.ts`、`functions/src/catalog/opening-hours.ts`、`functions/src/catalog/places.ts`、`functions/src/index.ts`、`web/src/map/FoodMap.tsx`、`tests/unit/opening-hours.test.ts`、`tests/integration/catalog.test.ts`。
+**檔案** `functions/src/catalog/restaurants.ts`、`functions/src/catalog/opening-hours.ts`、`functions/src/catalog/fixture-place-provider.ts`、`functions/src/index.ts`、`web/src/map/FoodMap.tsx`、`web/src/map/FixtureMapSurface.tsx`、`tests/unit/opening-hours.test.ts`、`tests/integration/catalog.test.ts`。
 
 **介面** `RestaurantSeed {id, name, verification, placeId?, fallbackHours?}`。`verification` 為 `pending` 或 `verified`。`fallbackHours` 包含每週時段、可選日期例外和確認來源。`openStatusAt(place, fallback, nowMs) → "open" | "closed" | "unknown"` 按 `[open, close)` 判斷。輸出 `resolveEligibility`、`listRestaurants`、`getRestaurantDetails`。
 
-- [ ] 寫營業和資料驗證測試。用固定台灣時間查一間 11:00 開門、20:00 打烊的店，11:00 命中、20:00 排除。同日午晚分段、跨午夜以及 Google 已明示假日公休都覆蓋。Google 缺欄位才採人工備援，`CLOSED_TEMPORARILY` 和 `CLOSED_PERMANENTLY` 一律排除，部分查詢異常時只顯示能確認的店。
+- [ ] 寫營業和資料驗證測試。用固定台灣時間查一間 11:00 開門、20:00 打烊的店，11:00 命中、20:00 排除。同日午晚分段、跨午夜以及回傳明示假日公休都覆蓋。店家缺時段才採人工備援，`temporarily_closed` 和 `permanently_closed` 一律排除，部分查詢異常時只顯示能確認的店。
 - [ ] 跑 `npm run test:unit -- tests/unit/opening-hours.test.ts`，再跑 `npm run test:integration -- tests/integration/catalog.test.ts`，確認規則尚未存在。
-- [ ] 把附錄的 73 筆匯入待核對清單。按實際分店核對 Place ID，留下已確認或待核對狀態。實作按需查詢 Places、設定明確 timeout 和有限併發、最小欄位遮罩、手動備援，及 Google Maps 店卡。店家即時詳細資料的請求與回傳禁用快取，Firestore 不保留上述 Places 原始內容。 [Place Details 欄位](https://developers.google.com/maps/documentation/places/web-service/place-details)
-- [ ] 重跑兩組測試與 `npm run check`。用兩個已核對或模擬店家確認開關店、地圖標記及時段文字。記下 73 筆中已核對、待確認和缺營業時間的數量。
+- [ ] 把附錄的 73 筆匯入清單，保留待核對欄位。主線接 `PlaceDataProvider` 的測試替身、營業資格與人工備援、店卡以及 `FixtureMapSurface`。Google 支線 G02 交付真實 Places 與分店核對結果。
+- [ ] 重跑兩組測試與 `npm run check`。使用開店、關店、跨日和人工備援資料確認標記及時段文字。V03 可先用測試店家驗收，真實清單核對結果留到 I01 配合匯入。
 - [ ] 提交 `feat: add curated restaurants and opening-hour checks`，更新 V03。
 
 ### V04｜開房、候選過濾與 180 秒投票
 
 **檔案** `functions/src/rooms.ts`、`functions/src/contracts.ts`、`functions/src/index.ts`、`firestore.rules`、`web/src/room/RoomPage.tsx`、`web/src/room/countdown.ts`、`tests/integration/vote.test.ts`。
 
-**介面** 實作 `createRoom`、`joinRoom`、`beginRound`、`getRoundClock` 和 `submitBallot`。`beginRound` 寫 `deadline` 任務紀錄，最終回應寫 `all_responded`。V04 用可控制時間與營業資料的測試替身，V05 接 Cloud Tasks。
+**介面** 實作 `createRoom`、`joinRoom`、`beginRound`、`getRoundClock` 和 `submitBallot`。`beginRound` 寫 `deadline` 任務紀錄，最終回應寫 `all_responded`。V04 和 V05 使用可控制時間與營業資料的測試替身，Google 支線依 `TaskDispatcher` 對接正式佇列。
 
 - [ ] 在模擬器寫測試。房主由好友名單送邀請，只有接受者能進房。房主未按開始無期限，店家清單就緒後 `deadlineAtMs - startedAtMs === 180_000`。只有營業店可送出。測試兩次開始、晚加入、四家、重複店 ID、重送、放棄和恰好到期。
 - [ ] 跑 `npm run test:integration -- tests/integration/vote.test.ts`，確認房間或投票契約缺失時測試失敗。
@@ -164,14 +179,14 @@ flowchart LR
 
 ### V05｜定時結算、打烊剔除與同步輪盤
 
-**檔案** `functions/src/draw.ts`、`functions/src/room-tasks.ts`、`functions/src/rooms.ts`、`functions/src/index.ts`、`firestore.indexes.json`、`web/src/room/Wheel.tsx`、`web/src/room/RoomPage.tsx`、`tests/integration/draw.test.ts`。
+**檔案** `functions/src/draw.ts`、`functions/src/room-tasks.ts`、`functions/src/fixture-task-dispatcher.ts`、`functions/src/rooms.ts`、`functions/src/index.ts`、`firestore.indexes.json`、`web/src/room/Wheel.tsx`、`web/src/room/RoomPage.tsx`、`tests/integration/draw.test.ts`。
 
 **介面** `expandTickets(ballots, eligibleIds) → string[]`、`finalizeRound(roomId, nowMs)`、`handleRoomTask(payload)`。`deadline` 和 `all_responded` 都走 `finalizeRound`。`availability_changed` 只更新受影響店家，結算前會重新查所有得票店家的現況。
 
 - [ ] 寫測試。`expandTickets([[A,B],[A],[]], [A,B])` 產生兩格 A、一格 B。全員送出或放棄即結算，仍有人未回覆時由到期任務結算。若 A 在投票中打烊，更新後的 `candidateIds` 為 `[B]`，結算票券也只剩 `[B]`。全員放棄、票券過濾後為空、同時結算、首次投遞失敗後重試及重連讀回結果均有測試。
 - [ ] 跑 `npm run test:integration -- tests/integration/draw.test.ts`，確認回應或到期時尚未能合法結算。
-- [ ] 接好任務投遞與到期排程。交易將投票改成 `closing` 後，凍結選票並用有時效的結算認領防止並行寫入。從開門狀態核對後的票券用 `crypto.randomInt(ticketCount)` 取一個位置，原子寫入唯一結果。房間有結果時，重試讀回它。用穩定的任務 ID 投遞，已存在視為成功。每分鐘補查 `deadlineAtMs <= nowMs` 的投票中房間，以及認領已過期的結算中房間。線上成員收到結果自動播放，重連者顯示結果。
-- [ ] 重跑 draw／vote 測試與 `npm run check`。模擬器驗證替身佇列順序和重試，實際 Cloud Tasks 投遞留至 V07 試用環境，確認到期無瀏覽器時也能完成。
+- [ ] 接好待投遞紀錄及 `TaskDispatcher` 的本機實作。交易將投票改成 `closing` 後，凍結選票並用有時效的結算認領防止並行寫入。從開門狀態核對後的票券用 `crypto.randomInt(ticketCount)` 取一個位置，原子寫入唯一結果。房間有結果時，重試讀回它。用穩定的任務 ID 投遞，已存在視為成功。主線實作補結算函式，找出 `deadlineAtMs <= nowMs` 的投票中房間及認領過期的房間。線上成員收到結果自動播放，重連者顯示結果。
+- [ ] 重跑 draw／vote 測試與 `npm run check`。模擬器驗證佇列順序、重試和無瀏覽器時逾時結算。實際 Cloud Tasks 投遞與週期觸發器由 G03 交付，在 I01 驗收。
 - [ ] 提交 `feat: settle rounds and sync the wheel`，更新 V05。
 
 ### V06｜松果評分與近七天熱搜榜
@@ -186,17 +201,26 @@ flowchart LR
 - [ ] 重跑 ratings 測試與 `npm run check`，用四帳號完成一次抽籤與評分，確認另一間房的榜單已反映有效松果。
 - [ ] 提交 `feat: collect pinecones and show weekly trends`，更新 V06。
 
-### V07｜四人驗收、計費設定與試用部署
+### V07｜四人本機驗收
 
-**檔案** `tests/e2e/meal-round.spec.ts`、`playwright.config.ts`、`README.md`、`firebase.json`、`web/` 的隱私／使用條款頁。
+**檔案** `tests/e2e/meal-round.spec.ts`、`playwright.config.ts`、`README.md`、`web/` 的隱私／使用條款頁。
 
-**介面** `npm run test:e2e` 從好友到榜單。正式試用發佈使用已選定的 Firebase 專案，Cloud IAM 只開必要權限。
+**介面** `npm run test:e2e` 在 `fixture` 模式從好友跑到榜單。
 
 - [ ] 加入兩條端到端案例。四個獨立 Chromium context 跑全員提前結算與松果入榜。第二條只送部分票、讓店家打烊、關閉各頁並推進測試佇列，重連應看到唯一結果。
 - [ ] 跑 `npm run test:e2e`。故意在測試資料製造已知關店或漏掉結果，確認測試能指出回歸。恢復測試資料後確認正常通過。
-- [ ] 設定試用環境的登入網域、Google Maps 金鑰、Secret Manager、Cloud Tasks 投遞權限與 API 用量告警。記錄 73 家全量查詢、細節與複驗的實際請求數。檢閱 Google 地圖標示、資料保留和隱私／使用條款。Functions 正式部署需要 Firebase Blaze 計費方案。 [Functions 部署需求](https://firebase.google.com/docs/functions/manage-functions) · [Google Maps 計費](https://developers.google.com/maps/billing-and-pricing/pricing) · [Places 規範](https://developers.google.com/maps/documentation/places/web-service/policies)
-- [ ] 跑 `npm run check`、`npm run test:unit`、`npm run test:integration`、`npm run test:e2e`。部署至取得授權的試用專案後，用四支手機逐項對照設計稿驗收。記錄實際測試的部署網址、日期、commit、結果及遇到的問題。
-- [ ] 提交 `docs: record v1 acceptance and preview deployment`，更新 V07。
+- [ ] 用四個模擬帳號逐項對照設計稿驗收，記錄兩條投票路徑、打烊剔除和松果入榜的結果。完成試用網站需要的使用條款和隱私說明草稿。
+- [ ] 跑 `npm run check`、`npm run test:unit`、`npm run test:integration`、`npm run test:e2e`。記錄本機驗證日期、commit、結果及遇到的問題。
+- [ ] 提交 `docs: record local four-user acceptance`，把 V07 標為主線驗收完成。實際部署與 Google 端到端驗收由 I01 記錄。
+
+### I01｜兩條線合流與雲端試用
+
+**前置** V07 與 G01～G03 通過。整合者在一個 PR 匯入核對過的店家資料並掛接 Google 實作。合流介面、試用檢查和部署回退見 [Google 服務支線交接](./2026-12-01-google-services-handoff.md)。
+
+- [ ] 從主線目前進度開整合 PR，匯入 Google 支線的實作與核對紀錄。只在這個 PR 設定真實介面組合。
+- [ ] 兩個模式都跑建置與各自測試。試用配置不完整時需出現明確錯誤。
+- [ ] 在已取得授權的試用環境以四個實際帳號驗證營業篩選、逾時、同一結果和松果入榜。記錄 Places 實際用量。
+- [ ] 記錄試用網址、測試日期、版本、驗收證據和待核對店家。合入整合 PR 後更新 I01。
 
 ## 店家種子清單
 
