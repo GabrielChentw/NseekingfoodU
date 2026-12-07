@@ -1,0 +1,8 @@
+{
+  "indexes": [
+    {"collectionGroup":"roomTasks","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"runAtMs","order":"ASCENDING"}]},
+    {"collectionGroup":"rooms","queryScope":"COLLECTION","fields":[{"fieldPath":"phase","order":"ASCENDING"},{"fieldPath":"deadlineAtMs","order":"ASCENDING"}]},
+    {"collectionGroup":"rooms","queryScope":"COLLECTION","fields":[{"fieldPath":"phase","order":"ASCENDING"},{"fieldPath":"closingLeaseUntilMs","order":"ASCENDING"}]}
+  ],
+  "fieldOverrides":[]
+}

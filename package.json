@@ -1,0 +1,23 @@
+{
+  "name": "nseekingfoodu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "npm ci && npm ci --prefix functions && npm ci --prefix web",
+    "build:functions": "npm --prefix functions run build",
+    "build:web": "npm --prefix web run build",
+    "check": "npm run build:functions && npm run build:web",
+    "dev:emulators": "node scripts/dev-emulators.mjs",
+    "dev:web": "npm --prefix web run dev",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "node scripts/emulator-tests.mjs",
+    "test:e2e": "node scripts/emulator-tests.mjs --e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.0",
+    "firebase-tools": "^14.10.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
