@@ -101,7 +101,7 @@ flowchart LR
 
 | 函式 | 請求 → 結果 |
 | --- | --- |
-| `ensureProfile` | `{displayName: string} → {uid, friendCode}` |
+| `ensureProfile` | `{displayName: string} → {uid, displayName, friendCode}` |
 | `requestFriend`、`acceptFriend` | `{friendCode} → {inviteId}`、`{inviteId} → {friendUid}` |
 | `listRestaurants`、`getRestaurantDetails` | `{} → {restaurants: Candidate[]}`、`{restaurantId} → {position, hoursText, status}`。`position` 和 `hoursText` 可為 `null` |
 | `createRoom`、`joinRoom` | `{friendUids: string[], requestId: string} → {roomId}`、`{inviteId} → {roomId}` |

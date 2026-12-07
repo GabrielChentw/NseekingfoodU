@@ -2,8 +2,9 @@ import { useState, type FormEvent } from "react";
 import { GoogleAuthProvider, signInAnonymously, signInWithPopup, type User } from "firebase/auth";
 import { auth, fixture } from "../lib/firebase";
 import { errorMessage, invoke } from "../lib/api";
+import type { Profile } from "../../../functions/src/contracts";
 
-export function SignIn({ user }: { user: User | null }) {
+export function SignIn({ user, onProfile }: { user: User | null; onProfile: (profile: Profile) => void }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -17,7 +18,8 @@ export function SignIn({ user }: { user: User | null }) {
         await signInWithPopup(auth, new GoogleAuthProvider());
       } else {
         if (!user) await signInAnonymously(auth);
-        await invoke("ensureProfile", { displayName: name.trim() || user?.displayName || "央大食客" });
+        const profile = await invoke<Profile>("ensureProfile", { displayName: name.trim() || user?.displayName || "央大食客" });
+        if (auth.currentUser?.uid === profile.uid) onProfile(profile);
       }
     } catch (cause) {
       setError(errorMessage(cause));

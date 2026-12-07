@@ -22,10 +22,14 @@ export function App() {
   useEffect(() => onAuthStateChanged(auth, setUser, cause => { setUser(null); setError(errorMessage(cause)); }), []);
   useEffect(() => {
     if (!user) { setProfile(null); return; }
-    setProfile(undefined);
+    setProfile(prior => prior?.uid === user.uid ? prior : undefined);
     return onSnapshot(doc(db, "users", user.uid), snapshot => {
-      setProfile(snapshot.exists() ? snapshot.data() as Profile : null);
-    }, cause => { setProfile(null); setError(errorMessage(cause)); });
+      if (snapshot.exists()) setProfile(snapshot.data() as Profile);
+      else setProfile(prior => prior?.uid === user.uid ? prior : null);
+    }, cause => {
+      setProfile(prior => prior?.uid === user.uid ? prior : null);
+      setError(errorMessage(cause));
+    });
   }, [user]);
   useEffect(() => {
     if (!profile) return;
@@ -52,7 +56,7 @@ export function App() {
     <main className="shell">
       {error && <p role="alert" className="notice error">{error}</p>}
       {user === undefined || (user && profile === undefined) ? <p role="status">準備美食地圖…</p>
-        : !profile ? <SignIn user={user ?? null} />
+        : !user || profile?.uid !== user.uid ? <SignIn user={user ?? null} onProfile={setProfile} />
         : roomId ? <RoomPage key={roomId} roomId={roomId} profile={profile} restaurants={restaurants} />
         : <div className="home-layout">
           <div className="stack"><h1>{profile.displayName}，今天吃什麼？</h1>

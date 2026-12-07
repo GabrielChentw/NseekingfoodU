@@ -11,12 +11,13 @@ export async function ensureProfile(db: Firestore, uid: string, data: { displayN
     const friendCode = randomBytes(5).toString("hex").toUpperCase();
     const result = await db.runTransaction(async transaction => {
       const existing = (await transaction.get(ref)).data() as Profile | undefined;
-      if (existing) return { uid, friendCode: existing.friendCode };
+      if (existing) return existing;
       const index = db.doc("friendCodes/" + friendCode);
       if ((await transaction.get(index)).exists) return null;
       transaction.create(index, { uid });
-      transaction.create(ref, { uid, friendCode, displayName } satisfies Profile);
-      return { uid, friendCode };
+      const profile: Profile = { uid, friendCode, displayName };
+      transaction.create(ref, profile);
+      return profile;
     });
     if (result) return result;
   }
