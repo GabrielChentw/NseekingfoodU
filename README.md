@@ -2,24 +2,63 @@
 
 在手機上找中央大學周邊正在營業的店，從好友名單開房揪團。每人最多選三家，投票結束後一起看輪盤揭曉。抽中的提議可給 1～5 顆松果，下次選店時可參考近七天的熱搜榜。
 
-第一版主線可用本機 Firebase 模擬器試跑。各階段驗收與 Google 支線的狀態見共用進度表。
+第一版主線 V01～V07 已合併到 `main`，可用本機 Firebase 模擬器試跑。Google 支線下一步是接入 Places、Maps 和 Cloud Tasks，再做 I01 雲端驗收。 [共用進度表](docs/superpowers/plans/2026-12-01-ncu-food-map-progress.md)
 
-## 本機試跑
+## Windows 本機啟動
 
-需要 Node.js 22.12 以上的 22 LTS、npm 與 Java 21 以上。四瀏覽器驗收使用已安裝的 Google Chrome。
+### 1. 進入專案資料夾
 
-```sh
-npm run install:local
-npm run dev:emulators
+需要 Node.js 22.12 以上的 **22.x**、npm 與 Java 21 以上。第一次下載，請在準備放專案的上層資料夾執行：
+
+```powershell
+git clone https://github.com/GabrielChentw/NseekingfoodU.git
+Set-Location -LiteralPath '.\NseekingfoodU'
 ```
 
-在另一個終端機開啟網頁。
+已有 checkout 時，直接切到含有 `package.json` 的 `NseekingfoodU` 資料夾。接著確認目前位置和版本：
 
-```sh
-npm run dev:web
+```powershell
+Get-Location
+Test-Path -LiteralPath .\package.json
+node --version
+java -version
 ```
 
-用瀏覽器開啟終端機顯示的本機網址。要模擬不同帳號，使用不同 Chrome 設定檔或獨立瀏覽器工作階段。輸入暱稱即可建立測試身分，再互加好友、開房與投票。
+`Test-Path` 顯示 `True` 後，初次或套件鎖定檔更新時安裝依賴：
+
+```powershell
+npm.cmd run install:local
+```
+
+### 2. 分兩個終端機啟動
+
+在第一個 PowerShell 視窗的專案根目錄啟動 Firebase Emulator 和本機背景任務：
+
+```powershell
+npm.cmd run dev:emulators
+```
+
+看到 `All emulators ready` 後，在第二個 PowerShell 視窗切到同一個專案根目錄，啟動網頁：
+
+```powershell
+npm.cmd run dev:web
+```
+
+用 Chrome 或 Edge 開啟 Vite 印出的網址，預設是 `http://localhost:5173`。本機專案 ID 是 `demo-nseekingfoodu`，使用測試店家及營業時間。要結束時，在兩個終端機分別按 `Ctrl+C`。下次啟動會建立新的本機模擬資料。
+
+### 3. 用不同帳號試揪團
+
+1. 用 Chrome 一般視窗和無痕視窗各開一次網頁，輸入不同暱稱。四人測試可再加上 Edge 一般視窗與 InPrivate 視窗。
+2. 房主用其他人的好友代號送邀請。對方接受後，房主在好友名單勾選成員並建立房間，受邀者各自加入。
+3. 房主開始投票，每人最多選三家或放棄。全員回應或三分鐘到時，確認各畫面看到同一家店，再給松果。
+
+### PowerShell 常見錯誤
+
+| 訊息 | 處理方式 |
+| --- | --- |
+| `ENOENT` 或 `Could not read package.json` | 用 `Get-Location` 確認位於專案根目錄，等 `Test-Path -LiteralPath .\package.json` 回傳 `True` 再執行 npm。 |
+| `MODULE_NOT_FOUND` 指向 `node_modules` | 在專案根目錄執行 `npm.cmd run install:local`，等安裝完成再啟動。 |
+| `EADDRINUSE` 或模擬器連接埠已被使用 | 每台電腦啟動一組即可。若要重啟，先停止先前的本機實例。Auth、Firestore、Functions 的預設連接埠分別為 `9099`、`8080`、`5001`。 |
 
 ## 驗證
 
@@ -42,6 +81,7 @@ npm run test:e2e
 | [系統架構與實作計畫](docs/superpowers/plans/2026-12-01-ncu-food-map-implementation-plan.md) | 系統架構、實作階段、驗收條件和 73 筆初始店家 |
 | [共用進度表](docs/superpowers/plans/2026-12-01-ncu-food-map-progress.md) | 各階段的狀態、驗證證據和下一步 |
 | [Google 服務交接](docs/superpowers/plans/2026-12-01-google-services-handoff.md) | 支線工作範圍、共用介面和合流驗收 |
+| [Google 服務 runbook](docs/runbooks/google-services.md) · [店家核對表](docs/runbooks/google-place-verification.csv) | 試用環境設定與 73 筆分店核對紀錄 |
 
 ## 協作分工
 
