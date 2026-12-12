@@ -9,15 +9,18 @@ import { RoomPage } from "./room/RoomPage";
 import { auth, db, fixture } from "./lib/firebase";
 import { errorMessage, invoke } from "./lib/api";
 
-const route = () => window.location.hash.match(/^#room\/([\w-]+)$/)?.[1] ?? null;
+const homeSections = new Set(["home-party", "home-map", "home-invites"]);
+const readFragment = () => window.location.hash.slice(1);
 
 export function App() {
   const [user, setUser] = useState<User | null>();
   const [profile, setProfile] = useState<Profile | null>();
   const [restaurants, setRestaurants] = useState<Candidate[]>([]);
   const [focused, setFocused] = useState<string | null>(null);
-  const [roomId, setRoomId] = useState(route);
+  const [fragment, setFragment] = useState(readFragment);
   const [error, setError] = useState("");
+  const roomId = fragment.match(/^room\/([\w-]+)$/)?.[1];
+  const homeReady = !!user && profile?.uid === user.uid && !roomId;
 
   useEffect(() => onAuthStateChanged(auth, setUser, cause => { setUser(null); setError(errorMessage(cause)); }), []);
   useEffect(() => {
@@ -40,10 +43,20 @@ export function App() {
     return () => { active = false; };
   }, [profile]);
   useEffect(() => {
-    const update = () => setRoomId(route());
+    const update = () => setFragment(readFragment());
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
+  useEffect(() => {
+    if (roomId) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!homeReady || !homeSections.has(fragment)) return;
+    const section = document.getElementById(fragment);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  }, [fragment, roomId, homeReady]);
 
   return <>
     <header className="site-header"><div className="header-inner">
@@ -58,10 +71,31 @@ export function App() {
       {user === undefined || (user && profile === undefined) ? <p role="status">準備美食地圖…</p>
         : !user || profile?.uid !== user.uid ? <SignIn user={user ?? null} onProfile={setProfile} />
         : roomId ? <RoomPage key={roomId} roomId={roomId} profile={profile} restaurants={restaurants} />
-        : <div className="home-layout">
-          <div className="stack"><h1>{profile.displayName}，今天吃什麼？</h1>
-            <FoodMap restaurants={restaurants} focusedId={focused} focus={setFocused} /></div>
-          <FriendsPage key={profile.uid} profile={profile} openRoom={id => { window.location.hash = "room/" + id; }} />
+        : <div className="home">
+          <section className="panel home-hero">
+            <div className="hero-copy">
+              <h1><span>今天</span>{" "}<span>吃什麼？</span></h1>
+              <p>揪好友投票，輪盤幫你決定。</p>
+              <a className="primary hero-action" href="#home-party">揪朋友吃飯 <span aria-hidden="true">→</span></a>
+            </div>
+            <div className="wheel hero-wheel" aria-hidden="true"><div className="wheel-face" /></div>
+          </section>
+          <nav className="home-shortcuts" aria-label="首頁捷徑">
+            <a className="panel shortcut shortcut-map" href="#home-map">
+              <span><strong>店家地圖</strong><small>查看店家與營業時間</small></span>
+              <span className="shortcut-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a className="panel shortcut shortcut-invites" href="#home-invites">
+              <span><strong>好友邀請</strong><small>加好友或加入房間</small></span>
+              <span className="shortcut-arrow" aria-hidden="true">↗</span>
+            </a>
+          </nav>
+          <div className="home-layout">
+            <FriendsPage key={profile.uid} profile={profile} openRoom={id => { window.location.hash = "room/" + id; }} />
+            {fragment === "home-map" && <section id="home-map" aria-label="瀏覽店家" tabIndex={-1}>
+              <FoodMap restaurants={restaurants} focusedId={focused} focus={setFocused} />
+            </section>}
+          </div>
         </div>}
     </main>
     <footer className="site-footer">

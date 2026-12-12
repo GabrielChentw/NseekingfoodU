@@ -50,9 +50,9 @@ export function FriendsPage({ profile, openRoom }: { profile: Profile; openRoom:
     });
   }
 
-  return <div className="stack">
-    <section className="panel">
-      <div className="section-title"><h2>好友邀請</h2><span className="code" aria-label="你的好友代號">{profile.friendCode}</span></div>
+  return <div className="stack home-social">
+    <section className="panel" id="home-invites" aria-labelledby="invite-heading" tabIndex={-1}>
+      <div className="section-title"><h2 id="invite-heading">好友邀請</h2><span className="code" aria-label="你的好友代號">{profile.friendCode}</span></div>
       <form className="inline-form" onSubmit={addFriend}>
         <label>好友代號<input value={code} onChange={event => setCode(event.target.value)} required maxLength={10} placeholder="輸入對方的代號" /></label>
         <button className="secondary" disabled={!!busy}>加好友</button>
@@ -69,8 +69,8 @@ export function FriendsPage({ profile, openRoom }: { profile: Profile; openRoom:
         </li>)}
       </ul>}
     </section>
-    <section className="panel">
-      <h2>揪團選餐</h2>
+    <section className="panel" id="home-party" aria-labelledby="party-heading" tabIndex={-1}>
+      <h2 id="party-heading">揪團選餐</h2>
       <p className="muted">從好友名單選出這餐要邀請的人。</p>
       {friends.length === 0 && <p className="muted">加好友後，就能在這裡選人。</p>}
       <ul className="divider-list">

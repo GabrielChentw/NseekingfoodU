@@ -29,7 +29,6 @@ export function SignIn({ user, onProfile }: { user: User | null; onProfile: (pro
   }
 
   return <section className="welcome panel">
-    <p className="eyebrow">NSEEKINGFOODU</p>
     <h1>今天在央大<br />吃哪一家？</h1>
     <p className="muted">找附近營業中的店，和朋友一起選出今天的答案。</p>
     <form className="stack" onSubmit={submit}>
