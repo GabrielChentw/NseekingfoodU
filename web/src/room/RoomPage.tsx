@@ -35,12 +35,12 @@ export function RoomPage({ roomId, profile, restaurants }: { roomId: string; pro
     finally { setBusy(false); }
   }
 
-  if (!room) return <section className="panel"><p role={error ? "alert" : "status"}>{error || "載入房間…"}</p></section>;
+  if (!room) return <section className="panel room-status"><p role={error ? "alert" : "status"}>{error || "載入房間…"}</p></section>;
   if (room.phase === "completed" && room.result) {
     return <Wheel result={room.result} restaurants={restaurants} uid={profile.uid} roomId={roomId} animate={watchedVote.current} />;
   }
-  if (room.phase === "no_result") return <section className="panel"><h1>沒有可抽的店</h1><p className="muted">這輪已結束，可以回首頁再開一間房。</p></section>;
-  if (room.phase === "closing") return <section className="panel"><h1>正在結算</h1><p role="status">等一下，輪盤準備揭曉。</p></section>;
+  if (room.phase === "no_result") return <section className="panel room-status"><h1>沒有可抽的店</h1><p className="muted">這輪已結束，可以回首頁再開一間房。</p></section>;
+  if (room.phase === "closing") return <section className="panel room-status"><h1>正在結算</h1><p role="status">等一下，輪盤準備揭曉。</p></section>;
 
   if (room.phase === "lobby" || room.phase === "preparing") {
     const host = room.hostUid === profile.uid;
@@ -66,9 +66,9 @@ export function RoomPage({ roomId, profile, restaurants }: { roomId: string; pro
     setPicks(eligiblePicks.includes(id) ? eligiblePicks.filter(picked => picked !== id)
       : eligiblePicks.length < 3 ? [...eligiblePicks, id] : eligiblePicks);
   }
-  return <div className="stack">
+  return <div className="vote-layout">
     <section className="panel vote-header">
-      <div className="section-title"><h1>想吃哪一家？</h1><span className="countdown" aria-label="剩餘時間">{formatCountdown(remaining)}</span></div>
+      <div className="section-title"><h1>想吃哪一家？</h1><span className="countdown" role="timer" aria-label="剩餘時間">{formatCountdown(remaining)}</span></div>
       <p className="muted">{room.respondedUids.length}/{room.members.length} 人已回應 · 每人最多 3 家</p>
     </section>
     <TrendingList roomId={roomId} ids={room.candidateIds} restaurants={restaurants} focus={setFocusedId} />
@@ -77,8 +77,11 @@ export function RoomPage({ roomId, profile, restaurants }: { roomId: string; pro
     <section className="panel vote-actions">
       {error && <p role="alert" className="notice error">{error}</p>}
       {responded ? <p role="status">已回應，等待揭曉。</p> : remaining === 0 ? <p role="status">投票截止，等候結算。</p> : <>
-        <p className="muted" aria-live="polite">{eligiblePicks.length
-          ? eligiblePicks.map(id => restaurants.find(store => store.id === id)?.name ?? id).join("、") : "從營業中的店家選出想吃的店。"}</p>
+        <div className="vote-picks" aria-live="polite">
+          <strong>已選 {eligiblePicks.length}/3</strong>
+          <p>{eligiblePicks.length
+            ? eligiblePicks.map(id => restaurants.find(store => store.id === id)?.name ?? id).join("、") : "從營業中的店家選擇"}</p>
+        </div>
         <div className="actions">
           <button type="button" className="primary" disabled={disabled || !eligiblePicks.length}
             onClick={() => void action("submitBallot", { restaurantIds: eligiblePicks })}>送出選擇 {eligiblePicks.length}/3</button>
