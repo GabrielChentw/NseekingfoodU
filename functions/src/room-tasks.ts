@@ -1,4 +1,4 @@
-import type { Firestore, QueryDocumentSnapshot } from "firebase-admin/firestore";
+import type { DocumentSnapshot, Firestore } from "firebase-admin/firestore";
 import type { Catalog } from "./catalog/catalog.js";
 import { finalizeRound } from "./draw.js";
 import { requireRoom, writeRoomTask, type Clock } from "./rooms.js";
@@ -7,9 +7,28 @@ import type { RoomTaskPayload, TaskDispatcher } from "./task-dispatcher.js";
 export type RoomTask = { payload: RoomTaskPayload; runAtMs: number; status: "pending" | "queued" | "done" };
 
 export function roomTasks(db: Firestore, catalog: Catalog, clock: Clock, dispatcher: TaskDispatcher) {
-  async function dispatch(snapshot: QueryDocumentSnapshot, task: RoomTask) {
-    if (task.status !== "pending") return;
+  const tasks = db.collection("roomTasks");
+
+  async function dispatch(snapshot: DocumentSnapshot) {
+    const task = snapshot.data() as RoomTask | undefined;
+    if (task?.status !== "pending") return;
     await dispatcher.dispatch({ taskId: snapshot.id, runAtMs: task.runAtMs, payload: task.payload });
+    await db.runTransaction(async transaction => {
+      const latest = await transaction.get(snapshot.ref);
+      if (latest.get("status") === "pending") transaction.update(snapshot.ref, { status: "queued" });
+    });
+  }
+
+  async function enqueue(taskId: string) {
+    await dispatch(await tasks.doc(taskId).get());
+  }
+
+  async function enqueuePending() {
+    const pending = await tasks.where("status", "==", "pending").orderBy("runAtMs").limit(25).get();
+    const results = await Promise.allSettled(pending.docs.map(dispatch));
+    if (results.some(result => result.status === "rejected")) {
+      throw new Error("Some room tasks could not be queued");
+    }
   }
 
   async function handleRoomTask(payload: RoomTaskPayload) {
@@ -55,19 +74,27 @@ export function roomTasks(db: Firestore, catalog: Catalog, clock: Clock, dispatc
     for (const room of [...voting.docs, ...closing.docs]) await finalizeRound(db, catalog, clock, room.id, nowMs);
   }
 
+  async function complete(snapshot: DocumentSnapshot, nowMs: number) {
+    const task = snapshot.data() as RoomTask | undefined;
+    if (!task || task.status === "done") return true;
+    if (task.runAtMs > nowMs || !await handleRoomTask(task.payload)) return false;
+    await snapshot.ref.update({ status: "done" });
+    return true;
+  }
+
+  async function deliver(taskId: string) {
+    return complete(await tasks.doc(taskId).get(), await clock());
+  }
+
   async function tick() {
     const nowMs = await clock();
-    const due = await db.collection("roomTasks").where("status", "in", ["pending", "queued"])
+    const due = await tasks.where("status", "in", ["pending", "queued"])
       .where("runAtMs", "<=", nowMs).orderBy("runAtMs").limit(200).get();
     let processed = 0;
     for (const snapshot of due.docs) {
-      const task = snapshot.data() as RoomTask;
       try {
-        await dispatch(snapshot, task);
-        if (await handleRoomTask(task.payload)) {
-          await snapshot.ref.update({ status: "done" });
-          processed++;
-        }
+        await dispatch(snapshot);
+        if (await complete(snapshot, nowMs)) processed++;
       } catch (error) {
         console.warn("Room task will retry:", snapshot.id, error instanceof Error ? error.message : "task failed");
       }
@@ -75,5 +102,5 @@ export function roomTasks(db: Firestore, catalog: Catalog, clock: Clock, dispatc
     await recoverOverdue(nowMs);
     return { processed };
   }
-  return { handleRoomTask, recoverOverdue, tick };
+  return { enqueue, enqueuePending, deliver, recoverOverdue, tick };
 }

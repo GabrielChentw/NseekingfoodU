@@ -23,10 +23,14 @@ export function createCatalog(seeds: RestaurantSeed[], provider: PlaceDataProvid
       const seed = verified.get(id);
       if (!seed) throw new HttpsError("not-found", "找不到店家");
       const place = await lookup(seed, nowMs, "details");
+      const providerHours = place.kind === "found" ? place.hoursText : null;
+      const hoursText = providerHours ?? manualHoursText(seed.fallbackHours, nowMs);
       return {
         status: openStatusAt(place, seed.fallbackHours, nowMs),
         position: place.kind === "found" ? place.position : null,
-        hoursText: (place.kind === "found" ? place.hoursText : null) ?? manualHoursText(seed.fallbackHours, nowMs),
+        hoursText,
+        ...(hoursText ? { hoursSource: providerHours ? "provider" : "manual" } as const : {}),
+        ...(place.kind === "found" && place.attributions?.length ? { attributions: place.attributions } : {}),
       };
     },
     async resolveEligibility(ids: string[], nowMs: number, windowEndsAtMs?: number) {

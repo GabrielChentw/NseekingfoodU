@@ -11,6 +11,7 @@
     "dev:web": "npm --prefix web run dev",
     "test": "npm run test:unit",
     "test:unit": "vitest run tests/unit",
+    "test:google": "vitest run tests/google",
     "test:integration": "node scripts/emulator-tests.mjs",
     "test:e2e": "node scripts/emulator-tests.mjs --e2e"
   },

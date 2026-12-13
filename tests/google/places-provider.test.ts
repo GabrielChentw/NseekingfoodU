@@ -16,6 +16,22 @@ describe("Google PlacesDataProvider", () => {
     expect(() => createGooglePlacesProvider({ apiKey: "   " })).toThrow(/GOOGLE_PLACES_API_KEY/);
   });
 
+  it("sends language and region as separate Place Details query parameters", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({}));
+    const provider = createGooglePlacesProvider({ apiKey: "fake-key", fetchFn });
+
+    await provider.lookup({
+      placeId: " place/branch ",
+      requestedAtMs: moment("2030-01-01T12:00:00"),
+      purpose: "details",
+    });
+
+    const url = new URL(String(fetchFn.mock.calls[0]?.[0]));
+    expect(url.origin).toBe("https://places.googleapis.com");
+    expect(url.pathname).toBe("/v1/places/place%2Fbranch");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ languageCode: "zh-TW", regionCode: "TW" });
+  });
+
   it("selects minimal fields for availability and includes location/hoursText for details", async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       jsonResponse({
@@ -147,6 +163,74 @@ describe("Google PlacesDataProvider", () => {
     expect(openStatusAt(result, undefined, moment("2030-01-02T02:00:00"))).toBe("closed");
   });
 
+  it("requests attributions only for details and returns valid provider names with safe links", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse({
+      businessStatus: "OPERATIONAL",
+      attributions: [
+        { provider: "  Example data  ", providerUri: " https://example.com/data " },
+        { provider: "Legacy data", providerUri: "http://example.org/data" },
+        { provider: "Credit without link" },
+        { provider: "Unsafe link", providerUri: "javascript:alert(1)" },
+        { provider: "Invalid link", providerUri: "/relative" },
+        { provider: "  ", providerUri: "https://example.com/missing-name" },
+        { provider: 42 },
+        null,
+      ],
+    }));
+    const provider = createGooglePlacesProvider({ apiKey: "fake-key", fetchFn });
+    const request = { placeId: "place-attribution", requestedAtMs: moment("2030-01-01T12:00:00") };
+
+    const availability = await provider.lookup({ ...request, purpose: "availability" });
+    const details = await provider.lookup({ ...request, purpose: "details" });
+
+    const availabilityHeaders = new Headers(fetchFn.mock.calls[0]?.[1]?.headers);
+    const detailsHeaders = new Headers(fetchFn.mock.calls[1]?.[1]?.headers);
+    expect(availabilityHeaders.get("X-Goog-FieldMask")?.split(",")).not.toContain("attributions");
+    expect(detailsHeaders.get("X-Goog-FieldMask")?.split(",")).toContain("attributions");
+    expect(availability).not.toHaveProperty("attributions");
+    expect(details).toMatchObject({
+      kind: "found",
+      attributions: [
+        { provider: "Example data", providerUri: "https://example.com/data" },
+        { provider: "Legacy data", providerUri: "http://example.org/data" },
+        { provider: "Credit without link", providerUri: null },
+        { provider: "Unsafe link", providerUri: null },
+        { provider: "Invalid link", providerUri: null },
+      ],
+    });
+  });
+
+  it("selects today's hours by weekday label when the localized week starts on Sunday", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({
+      businessStatus: "OPERATIONAL",
+      utcOffsetMinutes: 480,
+      currentOpeningHours: {
+        periods: [{
+          open: { date: { year: 2030, month: 1, day: 1 }, day: 2, hour: 11, minute: 0 },
+          close: { date: { year: 2030, month: 1, day: 1 }, day: 2, hour: 18, minute: 0 },
+        }],
+        weekdayDescriptions: [
+          "星期日：休息",
+          "星期一：營業 09:00–14:00",
+          "星期二：營業 11:00–18:00",
+          "星期三：休息",
+          "星期四：休息",
+          "星期五：休息",
+          "星期六：休息",
+        ],
+      },
+    }));
+    const provider = createGooglePlacesProvider({ apiKey: "fake-key", fetchFn });
+
+    const result = await provider.lookup({
+      placeId: "place-sunday-first",
+      requestedAtMs: moment("2030-01-01T12:00:00"),
+      purpose: "details",
+    });
+
+    expect(result).toMatchObject({ kind: "found", hoursText: "星期二：營業 11:00–18:00" });
+  });
+
   it("handles overnight periods across Saturday to Sunday via regularOpeningHours fallback", async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       jsonResponse({
@@ -262,6 +346,37 @@ describe("Google PlacesDataProvider", () => {
     }
   });
 
+  it("treats explicit empty regular hours as closed even with manual fallback", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({
+      businessStatus: "OPERATIONAL",
+      utcOffsetMinutes: 480,
+      regularOpeningHours: { periods: [] },
+    }));
+    const fallback = { weekly: [{ day: 2, from: "11:00", to: "20:00" }], source: "店家確認" };
+    const provider = createGooglePlacesProvider({ apiKey: "fake-key", fetchFn });
+    const now = moment("2030-01-01T12:00:00");
+
+    const result = await provider.lookup({ placeId: "place-closed", requestedAtMs: now, purpose: "availability" });
+
+    expect(result).toMatchObject({ kind: "found", hours: { periods: [] } });
+    expect(openStatusAt(result, fallback, now)).toBe("closed");
+  });
+
+  it("keeps the status unknown when the current hours only contain display text", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({
+      businessStatus: "OPERATIONAL",
+      utcOffsetMinutes: 480,
+      currentOpeningHours: { weekdayDescriptions: ["星期二: 11:00–20:00"] },
+    }));
+    const provider = createGooglePlacesProvider({ apiKey: "fake-key", fetchFn });
+    const now = moment("2030-01-01T12:00:00");
+
+    const result = await provider.lookup({ placeId: "place-text-only", requestedAtMs: now, purpose: "details" });
+
+    expect(result).toMatchObject({ kind: "found", hours: null, hoursText: "星期二: 11:00–20:00" });
+    expect(openStatusAt(result, undefined, now)).toBe("unknown");
+  });
+
   it("preserves temporarily_closed and permanently_closed business statuses", async () => {
     const fetchFn = vi
       .fn<typeof fetch>()
@@ -320,5 +435,32 @@ describe("Google PlacesDataProvider", () => {
       kind: "unavailable",
       reason: "timeout",
     });
+  });
+
+  it("keeps the timeout active while reading the response body", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+        const body = new Response();
+        const signal = init?.signal;
+        vi.spyOn(body, "json").mockImplementation(() => new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }));
+        return body;
+      });
+      const provider = createGooglePlacesProvider({ apiKey: "fake-key", fetchFn, timeoutMs: 25 });
+      const lookup = provider.lookup({
+        placeId: "slow-body",
+        requestedAtMs: moment("2030-01-01T12:00:00"),
+        purpose: "details",
+      });
+
+      await vi.advanceTimersByTimeAsync(25);
+
+      expect(fetchFn.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      await expect(lookup).resolves.toEqual({ kind: "unavailable", reason: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

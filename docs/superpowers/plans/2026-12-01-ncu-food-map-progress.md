@@ -1,6 +1,6 @@
 # NseekingfoodU 第一版進度
 
-更新日期 2026-12-12（台灣時間）
+更新日期 2026-12-13（台灣時間）
 
 [第一版設計稿](../specs/2026-12-01-ncu-food-map-design.md) · [系統架構與實作計畫](./2026-12-01-ncu-food-map-implementation-plan.md) · [Google 服務支線交接](./2026-12-01-google-services-handoff.md) · [Windows 本機啟動](../../../README.md#windows-本機啟動)
 
@@ -34,9 +34,9 @@ V01～V07 已合併到 `main`。兩條開發分支的測試與合流進度如下
 | G01 試用環境 | Google 服務負責人 | 已完成 | Firebase/GCP 試用設定、服務清單與金鑰配置文件可驗證 | [`fcff0a0`](https://github.com/GabrielChentw/NseekingfoodU/commit/fcff0a0) 支線 runbook 與自驗紀錄 |
 | G02 Places 與店家核對 | Google 服務負責人 | 進行中 | Places 接入應用並通過驗證，73 筆各有分店核對狀態 | 核對表已合併。68 家已核對、4 家永久停業、1 家未找到。支線已有 Places 提供者及測試。 [店家核對表](../../runbooks/google-place-verification.csv) · [`7ef1925`](https://github.com/GabrielChentw/NseekingfoodU/commit/7ef192590f894194cbe024b3f95c177cb75abc06) |
 | G03 Maps 與雲端任務 | Google 服務負責人 | 進行中 | Google Maps 地圖與 Cloud Tasks 投遞接入應用並通過驗證 | 支線已有 Google Maps 元件、Cloud Tasks 投遞程式、測試及部署清單。 [`656eedc`](https://github.com/GabrielChentw/NseekingfoodU/commit/656eedc2c177d0be275a782bc2ada6de0e475a74) |
-| I01 雲端試用 | 共同 | 待開始 | V07、G01～G03 通過並在試用環境由四帳號走完整流程 | — |
+| I01 雲端試用 | 共同 | 進行中 | 在試用環境以四帳號驗證 Google 登入、地圖、營業資格、逾時與抽籤 | B 版與 Google 已在本機整合分支接線。建置及全部本機測試通過，試用環境驗收待完成。 [實作與驗收紀錄](./2026-12-13-ncu-food-map-google-game-i01.md) |
 
-**支線下一步** 把 Places、Google Maps 和 Cloud Tasks 接入現有應用，整合後在 I01 試用環境驗證 Google 登入、實際店家資料與排程。 [Google 服務開發分支](https://github.com/GabrielChentw/NseekingfoodU/tree/integration/google-services)
+**支線下一步** 整合分支已接入 Places、Google Maps、Cloud Tasks 與補結算。接下來在 I01 試用環境驗證 Google 登入、實際店家資料、佇列與排程。 [Google 服務開發分支](https://github.com/GabrielChentw/NseekingfoodU/tree/integration/google-services) · [試用環境設定](../../runbooks/google-services.md)
 
 **共用介面** `59b86d5` 已由 [`e6a89dd`](https://github.com/GabrielChentw/NseekingfoodU/commit/e6a89dd33292a0f708ccb61228c3bb25d8e44884) 合併到 `main`。
 
@@ -50,6 +50,7 @@ V01～V07 已合併到 `main`。兩條開發分支的測試與合流進度如下
 | 2026-12-08 | 主線 V01～V07 已在本機完成。支線已有 G01 runbook 與 G02 核對表 | G02 串接、G03、I01 | 交接 `59b86d5` 的共用介面，再安排 I01 |
 | 2026-12-08 | 主線實作、Google 環境文件與店家核對表已合併到 `main`。使用者已自行從 PowerShell 啟動並確認功能基本可用 | G02 串接、G03、I01 | 從 `main` 接 Places 介面，再完成 Maps、Cloud Tasks 和雲端驗收 |
 | 2026-12-12 | B 版前端已推送並通過本機四帳號驗收。Google 支線已上傳 G02、G03 的實作與測試 | B 版與 Google 支線待合流。Google 服務接線及 I01 雲端驗收待完成 | 接入 Google 服務，確認合流後的四帳號流程 |
+| 2026-12-13 | B 版與 Google 支線已在 `integration/google-game-i01` 合流。8 條單元、29 條 Google 離線、8 條 Firebase 整合及 2 條四帳號測試通過 | I01 試用環境驗收 | 以試用專案設定驗證正式登入、店家資料、任務投遞與逾時結算 |
 
 ## 本機驗收證據
 

@@ -2,7 +2,7 @@
 
 在手機上找中央大學周邊正在營業的店，從好友名單開房揪團。每人最多選三家，投票結束後一起看輪盤揭曉。抽中的提議可給 1～5 顆松果，下次選店時可參考近七天的熱搜榜。
 
-第一版 V01～V07 已合併到 `main`，可用本機 Firebase 模擬器試跑。B 版「揪團遊戲」已通過本機驗收，可切到 `feature/game-ui` 試用。Google 服務支線已有 Places、Maps 與 Cloud Tasks 實作，接下來要接上應用並進行 I01 雲端驗收。 [共用進度表](docs/superpowers/plans/2026-12-01-ncu-food-map-progress.md)
+第一版 V01～V07 可用本機 Firebase 模擬器試跑。B 版「揪團遊戲」與 Places、Maps、Cloud Tasks 已在整合分支接線並通過本機驗收。接下來在 I01 試用環境驗證 Google 登入、正式店家資料及雲端排程。 [共用進度表](docs/superpowers/plans/2026-12-01-ncu-food-map-progress.md)
 
 ## Windows 本機啟動
 

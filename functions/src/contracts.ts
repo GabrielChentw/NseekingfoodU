@@ -1,6 +1,13 @@
 import type { Coordinates } from "./catalog/place-provider.js";
 export type Candidate = { id: string; name: string };
-export type PlaceDetails = { position: Coordinates | null; hoursText: string | null; status: "open" | "closed" | "unknown" };
+export type PlaceAttribution = { provider: string; providerUri: string | null };
+export type PlaceDetails = {
+  position: Coordinates | null;
+  hoursText: string | null;
+  hoursSource?: "provider" | "manual";
+  attributions?: PlaceAttribution[];
+  status: "open" | "closed" | "unknown";
+};
 export type Friend = { uid: string; displayName: string };
 export type Profile = Friend & { friendCode: string };
 export type Invite = { kind: "friend" | "room"; sender: Friend; status: "pending" | "accepted"; roomId?: string; createdAtMs: number };

@@ -1,4 +1,6 @@
 import type { Candidate } from "../contracts.js";
+import { googlePlaceVerification } from "./google-place-verification.js";
+
 export type SchedulePeriod = { from: string; to: string };
 export type FallbackHours = {
   weekly: Array<SchedulePeriod & { day: number }>;
@@ -90,6 +92,26 @@ const restaurantNames = [
 export const restaurantSeeds: RestaurantSeed[] = restaurantNames.map((name, index) => ({
   id: "ncu-" + String(index + 1).padStart(3, "0"), name, verification: "pending",
 }));
+
+const googlePlacesByInputName = new Map(
+  googlePlaceVerification.map(([inputName, placeId, status, needsManualReview]) => [
+    inputName, { placeId, status, needsManualReview },
+  ]),
+);
+
+const googleFallbackHoursById: Partial<Record<string, FallbackHours>> = {
+  // Key by ncu ID and include the source for hours independently confirmed with the restaurant.
+};
+
+export const googleRestaurants: RestaurantSeed[] = restaurantSeeds.map(seed => {
+  const place = googlePlacesByInputName.get(seed.name);
+  return {
+    ...seed,
+    verification: place?.status === "verified" && !place.needsManualReview && place.placeId ? "verified" : "pending",
+    placeId: place?.placeId || undefined,
+    fallbackHours: googleFallbackHoursById[seed.id],
+  };
+});
 
 const everyDay = [0, 1, 2, 3, 4, 5, 6].map(day => ({ day, from: "00:00", to: "24:00" }));
 export const fixtureRestaurants: RestaurantSeed[] = [

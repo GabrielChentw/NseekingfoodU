@@ -54,19 +54,26 @@
     --max-attempts=5 \
     --min-backoff=5s \
     --max-backoff=60s
-### 2. Cloud Tasks 投遞驗證與環境變數
-- `createCloudTaskDispatcher` 會依 `runAtMs` 排程呼叫處理函式（`handleRoomTask`），重複的 `taskId` 由 Cloud Tasks 回傳 `409 ALREADY_EXISTS` 並轉換為 `already_queued`。
-- I01 部署 Functions 時需綁定 OIDC 驗證用的服務帳號（具 Cloud Functions / Cloud Run Invoker 權限），並設定實際部署後的函式網址：
-  - `APP_SERVICES_MODE=google`
-  - `CLOUD_TASKS_LOCATION=asia-east1`
-  - `CLOUD_TASKS_QUEUE=room-settlement`
-  - `CLOUD_TASKS_TARGET_URL=<I01 部署後確認的 handleRoomTask HTTPS URL>`
-  - `CLOUD_TASKS_INVOKER_SA=<I01 部署時指定的 Invoker 服務帳號 Email>`
-- Secret Manager 綁定：`GOOGLE_PLACES_API_KEY`（已於 G01 建置，不寫入程式碼與版本庫）。
+  ```
 
-### 3. Cloud Scheduler 補結算排程（防漏網保險）
-- 用途：定期觸發 `recoverOverdue`，補處理逾時或租約過期的房間結算，防止單次任務異常導致卡住。
-- 建議頻率：每 1～2 分鐘執行一次（排程語法 `*/1 * * * *` 或 `*/2 * * * *`，時區 `Asia/Taipei`），目標為 I01 部署後的補結算端點並啟用 OIDC 驗證。
+### 2. Cloud Tasks 投遞驗證與環境變數
+
+- 從 [Functions 環境範例](../../functions/.env.example) 建立本機的 `functions/.env.nseekingfoodu-trial-bd490`。設定 `APP_SERVICES_MODE=google`、佇列區域與名稱，以及 OIDC 使用的 `CLOUD_TASKS_INVOKER_SA`。Places 取用 G01 建立的 Secret Manager `GOOGLE_PLACES_API_KEY`。 [Firebase Secret Manager 綁定](https://firebase.google.com/docs/functions/config-env)
+- 首次部署可先部署私有的 `handleRoomTask`，用 `gcloud functions describe handleRoomTask --gen2 --region=asia-east1 --project=nseekingfoodu-trial-bd490 --format="value(serviceConfig.uri)"` 取得 HTTPS 網址，再填入 `CLOUD_TASKS_TARGET_URL` 後部署其餘 Functions。
+- 給投遞用的 Functions 執行身分 Cloud Tasks Enqueuer 權限，以及對 OIDC 服務帳號的 `iam.serviceAccounts.actAs`，並確認 Cloud Tasks 的服務代理可替該帳號產生憑證。Firebase 部署會依同一個 `CLOUD_TASKS_INVOKER_SA` 綁定私有函式的 Cloud Run Invoker。部署後確認 IAM 綁定。 [Cloud Tasks 驗證與 IAM](https://docs.cloud.google.com/tasks/docs/creating-http-target-tasks)
+- `enqueueRoomTask` 在 Firestore 建立任務後依 `runAtMs` 投遞，重送沿用相同 `taskId`。Cloud Tasks 回傳 `409 ALREADY_EXISTS` 時可接著更新投遞狀態。接收端由 Cloud Run IAM 驗證，並以 Firestore 存下的任務內容執行。
+
+### 3. Cloud Scheduler 補結算排程
+
+部署 `recoverOverdue` 時，Firebase 會建立每兩分鐘執行的 Cloud Scheduler 工作。這個工作會補派仍待投遞的任務，也會重試投票逾時或結算租約已過期的房間。 [Firebase Scheduled Functions](https://firebase.google.com/docs/functions/schedule-functions)
 
 ### 4. 前端 Maps 與環境切換（I01）
-- 前端於 I01 建置／部署時設定 `VITE_APP_SERVICES_MODE=google` 與 `VITE_GOOGLE_MAPS_API_KEY`（限用已鎖定網域的 Web 金鑰，切勿提交真實值至 Git）。
+
+- 建置前從 [前端環境範例](../../web/.env.example) 建立本機的環境設定，填入同一試用專案的四個 Firebase Web 欄位、`VITE_APP_SERVICES_MODE=google` 與限用網域的 `VITE_GOOGLE_MAPS_API_KEY`。
+- 正式店家以 [核對表](./google-place-verification.csv) 的核對狀態與 Place ID 為準。維護者確認新的分店時，同步更新部署用的 [店家 Place ID 映射](../../functions/src/catalog/google-place-verification.ts)。人工營業備援填入 [店家清單](../../functions/src/catalog/restaurants.ts) 的 `googleFallbackHoursById`，並記錄來源。
+- 開啟地圖後會逐批請求要顯示的店家標記。首頁最多 68 次明細查詢，房間以當輪候選數為上限。Google Maps 載入失敗時仍可用清單選店。試用時記錄 Maps 與 Places 請求數，並確認版面上的資料標示和上線所需的使用條款與隱私權政策。 [Places 資料與標示規範](https://developers.google.com/maps/documentation/places/web-service/policies)
+
+### 5. 驗收
+
+- 本機用 `npm.cmd run check`、`npm.cmd test`、`npm.cmd run test:google`、`npm.cmd run test:integration` 與 `npm.cmd run test:e2e` 驗證建置、Google 轉接器及四帳號流程。
+- 雲端先確認 Google 登入、底圖、店家營業時間和佇列投遞，再用四帳號驗證投票期間打烊、離線逾時、同一抽籤結果及松果入榜。確認沒有登入及 IAM 權限的請求無法呼叫私有任務處理器。

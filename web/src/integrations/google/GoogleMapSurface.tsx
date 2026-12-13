@@ -8,8 +8,11 @@ import {
   type GoogleMapsApi,
   type GoogleMarkerInstance,
 } from "./google-map-controller";
+import "./google-map.css";
 
-export function GoogleMapSurface({ markers, selectedId, onSelect }: MapSurfaceProps) {
+export function GoogleMapSurface({ markers, selectedId, onSelect, onReadyChange }: MapSurfaceProps & {
+  onReadyChange: (ready: boolean) => void;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GoogleMapInstance | null>(null);
   const mapsApiRef = useRef<GoogleMapsApi | null>(null);
@@ -29,34 +32,53 @@ export function GoogleMapSurface({ markers, selectedId, onSelect }: MapSurfacePr
     }
 
     let cancelled = false;
+    const mapsWindow = window as Window & { gm_authFailure?: () => void };
+    const previousAuthFailure = mapsWindow.gm_authFailure;
+    const registry = markersRef.current;
+    const clearMap = () => {
+      for (const instance of registry.values()) instance.setMap(null);
+      registry.clear();
+      mapRef.current = null;
+      mapsApiRef.current = null;
+    };
+    const fail = () => {
+      if (cancelled) return;
+      cancelled = true;
+      clearMap();
+      setStatus("error");
+      setErrorMessage("Google 地圖暫時無法載入，仍可從下方清單選擇店家。");
+      onReadyChange(false);
+    };
+    const onAuthFailure = () => {
+      fail();
+      previousAuthFailure?.();
+    };
+    mapsWindow.gm_authFailure = onAuthFailure;
+
     loadGoogleMapsApi(apiKey)
       .then((maps) => {
         if (cancelled || !containerRef.current) return;
-        mapsApiRef.current = maps;
-        mapRef.current = new maps.Map(containerRef.current, {
+        const map = new maps.Map(containerRef.current, {
           center: NCU_CENTER,
           zoom: 16,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
         });
-        setStatus("ready");
-      })
-      .catch(() => {
         if (cancelled) return;
-        setStatus("error");
-        setErrorMessage("Google 地圖暫時無法載入，仍可從下方清單選擇店家。");
-      });
+        mapsApiRef.current = maps;
+        mapRef.current = map;
+        setStatus("ready");
+        onReadyChange(true);
+      })
+      .catch(fail);
 
     return () => {
       cancelled = true;
-      for (const instance of markersRef.current.values()) {
-        instance.setMap(null);
-      }
-      markersRef.current.clear();
-      mapRef.current = null;
+      clearMap();
+      if (mapsWindow.gm_authFailure === onAuthFailure) mapsWindow.gm_authFailure = previousAuthFailure;
     };
-  }, []);
+  }, [onReadyChange]);
 
   useEffect(() => {
     if (status !== "ready" || !mapsApiRef.current || !mapRef.current) return;
@@ -71,28 +93,13 @@ export function GoogleMapSurface({ markers, selectedId, onSelect }: MapSurfacePr
   }, [status, markers, selectedId]);
 
   if (status === "error") {
-    return (
-      <div className="fixture-map" role="region" aria-label="店家清單備援模式">
-        <p role="status">{errorMessage}</p>
-        <div>
-          {markers.map((marker) => (
-            <button
-              key={marker.id}
-              type="button"
-              aria-pressed={selectedId === marker.id}
-              onClick={() => onSelect(marker.id)}
-            >
-              {marker.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
+    return <p className="notice" role="status">{errorMessage}</p>;
   }
 
   return (
-    <div className="fixture-map" aria-label="Google 店家地圖">
-      <div ref={containerRef} style={{ width: "100%", height: "100%", minHeight: "260px" }} />
+    <div className="google-map" role="region" aria-label="Google 店家地圖">
+      <div ref={containerRef} className="google-map-canvas" />
+      {status === "loading" && <p className="google-map-loading" role="status">載入 Google 地圖…</p>}
     </div>
   );
 }

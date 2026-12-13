@@ -1,0 +1,28 @@
+.google-map {
+  position: relative;
+  min-height: 190px;
+  aspect-ratio: 2.3;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #dbead4;
+}
+
+.google-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.google-map-loading {
+  padding: 12px;
+}
+
+.google-maps-attribution {
+  margin-inline-start: 0.5rem;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  white-space: nowrap;
+  color: #5e5e5e;
+}

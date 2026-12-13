@@ -5,6 +5,7 @@ import type {
   PlaceLookup,
   PlaceStatus,
 } from "../../catalog/place-provider.js";
+import type { PlaceAttribution } from "../../contracts.js";
 
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
@@ -25,6 +26,7 @@ const DETAILS_FIELD_MASK = [
   "businessStatus",
   "utcOffsetMinutes",
   "location",
+  "attributions",
   "currentOpeningHours.periods",
   "currentOpeningHours.specialDays",
   "currentOpeningHours.weekdayDescriptions",
@@ -62,6 +64,7 @@ type GooglePlaceResponse = {
   businessStatus?: string;
   utcOffsetMinutes?: number;
   location?: { latitude?: number; longitude?: number };
+  attributions?: Array<{ provider?: unknown; providerUri?: unknown } | null>;
   currentOpeningHours?: GoogleOpeningHours;
   regularOpeningHours?: GoogleOpeningHours;
 };
@@ -190,16 +193,13 @@ function parseCurrentOpeningHours(
   requestedAtMs: number,
   utcOffsetMinutes: number,
 ): PlaceHours | null {
-  const hasExplicitPeriods = Array.isArray(openingHours.periods);
-  const hasSpecialDays = (openingHours.specialDays?.length ?? 0) > 0;
-  const hasDescriptions = (openingHours.weekdayDescriptions?.length ?? 0) > 0;
-  if (!hasExplicitPeriods && !hasSpecialDays && !hasDescriptions) {
+  const rawList = openingHours.periods;
+  if (!Array.isArray(rawList)) {
     return null;
   }
 
   const coverageFromMs = localMidnightMs(requestedAtMs, utcOffsetMinutes);
   const coverageUntilMs = coverageFromMs + 7 * DAY_MS;
-  const rawList = openingHours.periods ?? [];
 
   if (rawList.length === 0) {
     return { coverageFromMs, coverageUntilMs, periods: [] };
@@ -244,7 +244,7 @@ function parseRegularOpeningHours(
   coverageDays = 1,
 ): PlaceHours | null {
   const rawList = openingHours.periods;
-  if (!Array.isArray(rawList) || rawList.length === 0) {
+  if (!Array.isArray(rawList)) {
     return null;
   }
 
@@ -332,7 +332,29 @@ function extractPosition(place: GooglePlaceResponse): Coordinates | null {
   return { lat, lng };
 }
 
-function extractHoursText(place: GooglePlaceResponse, requestedAtMs: number): string | null {
+function attributionUri(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractAttributions(place: GooglePlaceResponse): PlaceAttribution[] {
+  if (!Array.isArray(place.attributions)) return [];
+
+  const attributions: PlaceAttribution[] = [];
+  for (const entry of place.attributions) {
+    if (typeof entry?.provider !== "string") continue;
+    const provider = entry.provider.trim();
+    if (provider) attributions.push({ provider, providerUri: attributionUri(entry.providerUri) });
+  }
+  return attributions;
+}
+
+function extractHoursText(place: GooglePlaceResponse, requestedAtMs: number, languageCode: string): string | null {
   const descriptions =
     place.currentOpeningHours?.weekdayDescriptions ??
     place.regularOpeningHours?.weekdayDescriptions;
@@ -340,18 +362,15 @@ function extractHoursText(place: GooglePlaceResponse, requestedAtMs: number): st
     return null;
   }
 
-  if (
-    descriptions.length === 7 &&
-    typeof place.utcOffsetMinutes === "number" &&
-    Number.isFinite(place.utcOffsetMinutes)
-  ) {
-    // Google weekdayDescriptions starts on Monday (0 = Mon ... 6 = Sun)
-    const dayOfWeek = localWeekday(requestedAtMs, place.utcOffsetMinutes);
-    const mondayBasedIndex = (dayOfWeek + 6) % 7;
-    const todayText = descriptions[mondayBasedIndex];
-    if (typeof todayText === "string" && todayText.trim().length > 0) {
-      return todayText.trim();
-    }
+  if (typeof place.utcOffsetMinutes === "number" && Number.isFinite(place.utcOffsetMinutes)) {
+    const localDate = new Date(requestedAtMs + place.utcOffsetMinutes * MINUTE_MS);
+    const todayLabels = (["long", "short"] as const).map(weekday =>
+      new Intl.DateTimeFormat(languageCode, { weekday, timeZone: "UTC" }).format(localDate),
+    );
+    const todayText = descriptions.find(description =>
+      todayLabels.includes(description.split(/[:：]/, 1)[0]?.trim() ?? ""),
+    );
+    if (todayText) return todayText.trim();
   }
 
   const joined = descriptions.map((d) => d.trim()).filter(Boolean).join(" / ");
@@ -403,15 +422,15 @@ export function createGooglePlacesProvider(options: GooglePlacesProviderOptions)
         return { kind: "not_found" };
       }
 
-      const url = `${PLACES_API_BASE}/${encodeURIComponent(trimmedId)}?languageCode=${encodeURIComponent(languageCode)}®ionCode=${encodeURIComponent(regionCode)}`;
+      const url = new URL(`${PLACES_API_BASE}/${encodeURIComponent(trimmedId)}`);
+      url.search = new URLSearchParams({ languageCode, regionCode }).toString();
       const fieldMask = purpose === "details" ? DETAILS_FIELD_MASK : AVAILABILITY_FIELD_MASK;
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-      let response: Response;
       try {
-        response = await fetchFn(url, {
+        const response = await fetchFn(url.href, {
           method: "GET",
           headers: {
             "X-Goog-Api-Key": apiKey,
@@ -419,6 +438,25 @@ export function createGooglePlacesProvider(options: GooglePlacesProviderOptions)
           },
           signal: controller.signal,
         });
+        const body: unknown = await response.json().catch((err: unknown) => {
+          if (controller.signal.aborted) throw err;
+          return null;
+        });
+        if (!response.ok) return classifyHttpError(response.status, body as GoogleErrorResponse | null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          return { kind: "unavailable", reason: "upstream" };
+        }
+
+        const place = body as GooglePlaceResponse;
+        const attributions = purpose === "details" ? extractAttributions(place) : undefined;
+        return {
+          kind: "found",
+          status: mapBusinessStatus(place.businessStatus),
+          hours: extractHours(place, requestedAtMs),
+          position: purpose === "details" ? extractPosition(place) : null,
+          hoursText: purpose === "details" ? extractHoursText(place, requestedAtMs, languageCode) : null,
+          ...(attributions?.length ? { attributions } : {}),
+        };
       } catch (err) {
         const isTimeout =
           controller.signal.aborted ||
@@ -427,34 +465,6 @@ export function createGooglePlacesProvider(options: GooglePlacesProviderOptions)
       } finally {
         clearTimeout(timer);
       }
-
-      if (!response.ok) {
-        let errorBody: GoogleErrorResponse | null = null;
-        try {
-          errorBody = (await response.json()) as GoogleErrorResponse;
-        } catch {
-          errorBody = null;
-        }
-        return classifyHttpError(response.status, errorBody);
-      }
-
-      let place: GooglePlaceResponse;
-      try {
-        place = (await response.json()) as GooglePlaceResponse;
-      } catch {
-        return { kind: "unavailable", reason: "upstream" };
-      }
-
-      const status = mapBusinessStatus(place.businessStatus);
-      const hours = extractHours(place, requestedAtMs);
-
-      return {
-        kind: "found",
-        status,
-        hours,
-        position: purpose === "details" ? extractPosition(place) : null,
-        hoursText: purpose === "details" ? extractHoursText(place, requestedAtMs) : null,
-      };
     },
   };
 }

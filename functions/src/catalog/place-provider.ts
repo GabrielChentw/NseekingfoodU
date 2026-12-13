@@ -1,3 +1,5 @@
+import type { PlaceAttribution } from "../contracts.js";
+
 export type Coordinates = { lat: number; lng: number };
 export type PlaceStatus = "operational" | "temporarily_closed" | "permanently_closed" | "unknown";
 export type PlaceHours = {
@@ -6,7 +8,14 @@ export type PlaceHours = {
   periods: ReadonlyArray<{ opensAtMs: number; closesAtMs: number }>;
 };
 export type PlaceLookup =
-  | { kind: "found"; status: PlaceStatus; hours: PlaceHours | null; position: Coordinates | null; hoursText: string | null }
+  | {
+      kind: "found";
+      status: PlaceStatus;
+      hours: PlaceHours | null;
+      position: Coordinates | null;
+      hoursText: string | null;
+      attributions?: PlaceAttribution[];
+    }
   | { kind: "not_found" }
   | { kind: "unavailable"; reason: "timeout" | "quota" | "upstream" };
 
