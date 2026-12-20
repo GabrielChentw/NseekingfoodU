@@ -61,7 +61,16 @@ export function App() {
 
   return <>
     <header className="site-header"><div className="header-inner">
-      <a href="#" className="brand" aria-label="返回首頁"><span className="brand-mark" aria-hidden="true">央</span>央大美食地圖</a>
+      <a href="#" className="brand" aria-label="返回首頁">
+        <span className="brand-mark" aria-hidden="true" style={{ background: "#ffffff", overflow: "hidden" }}>
+          <img
+            src="/brand-mascot.png"
+            alt=""
+            style={{ width: "92%", height: "92%", objectFit: "contain", display: "block" }}
+          />
+        </span>
+        央大美食地圖
+      </a>
       <div className="header-end">
         {fixture && <span className="dev-indicator">本機測試</span>}
         {user && profile?.uid === user.uid && (
