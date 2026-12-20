@@ -1,0 +1,479 @@
+.nb-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nb-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 2px solid #1d1a16;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #1d1a16;
+  box-shadow: 2px 2px 0 #1d1a16;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.nb-trigger:hover {
+  background: #fef3c7;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #1d1a16;
+}
+
+.nb-trigger:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1d1a16;
+}
+
+.nb-trigger.nb-has-unread {
+  background: #fde68a;
+}
+
+.nb-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid #1d1a16;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* 下拉面板 */
+.nb-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 356px;
+  overflow: hidden;
+  border: 2.5px solid #1d1a16;
+  border-radius: 18px;
+  background: #fffdf7;
+  color: #1d1a16;
+  box-shadow: 5px 5px 0 #1d1a16;
+  z-index: 60;
+  animation: nb-pop-in 0.15s ease-out;
+}
+
+.nb-dropdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fdf2c5;
+  border-bottom: 2px solid #1d1a16;
+}
+
+.nb-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nb-head-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #1d1a16;
+  border-radius: 999px;
+  background: #facc15;
+}
+
+.nb-dropdown-head strong {
+  font-size: 0.98rem;
+  letter-spacing: 0.02em;
+}
+
+.nb-count-pill {
+  padding: 3px 10px;
+  border: 1.8px solid #1d1a16;
+  border-radius: 999px;
+  background: #e9d5ff;
+  color: #1d1a16;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.nb-count-pill.is-clear {
+  background: #dcfce7;
+}
+
+.nb-dropdown-body {
+  padding: 14px;
+  max-height: min(65vh, 400px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 提示與錯誤橫幅 */
+.nb-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px solid #1d1a16;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 #1d1a16;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.nb-banner-info {
+  background: #fef9c3;
+  color: #1d1a16;
+}
+
+.nb-banner-error {
+  background: #fee2e2;
+  border-color: #991b1b;
+  box-shadow: 2px 2px 0 #991b1b;
+  color: #991b1b;
+}
+
+.nb-banner-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nb-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.nb-banner-close {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1;
+  padding: 0 2px;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.nb-banner-close:hover {
+  opacity: 1;
+}
+
+/* 空狀態卡片 */
+.nb-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 22px 16px;
+  border: 2px dashed #c7bfb2;
+  border-radius: 14px;
+  background: #faf6eb;
+}
+
+.nb-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  border: 2px solid #1d1a16;
+  border-radius: 14px;
+  background: #dcfce7;
+  color: #1d1a16;
+  box-shadow: 2px 2px 0 #1d1a16;
+}
+
+.nb-empty-title {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1d1a16;
+}
+
+.nb-empty-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #6b655c;
+}
+
+/* 通知列表項目 */
+.nb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nb-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 2px solid #1d1a16;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 2px 2px 0 #1d1a16;
+}
+
+.nb-avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid #1d1a16;
+  border-radius: 11px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1d1a16;
+}
+
+.nb-avatar-friend {
+  background: #e9d5ff;
+}
+
+.nb-avatar-room {
+  background: #fde68a;
+}
+
+.nb-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nb-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-kind {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1.5px solid #1d1a16;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #1d1a16;
+}
+
+.nb-kind-friend {
+  background: #e9d5ff;
+}
+
+.nb-kind-room {
+  background: #fde68a;
+}
+
+.nb-time {
+  font-size: 0.73rem;
+  color: #78716c;
+  font-weight: 600;
+}
+
+.nb-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nb-item-text strong {
+  font-size: 0.92rem;
+  color: #1d1a16;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-item-text small {
+  font-size: 0.79rem;
+  color: #57534e;
+}
+
+.nb-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nb-action {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border: 2px solid #1d1a16;
+  border-radius: 10px;
+  color: #1d1a16;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 #1d1a16;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.nb-action:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #1d1a16;
+}
+
+.nb-action:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1d1a16;
+}
+
+.nb-action-friend {
+  background: #ddd6fe;
+}
+
+.nb-action-room {
+  background: #fcd34d;
+}
+
+.nb-action:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.nb-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid #1d1a16;
+  border-radius: 9px;
+  background: #f5f5f4;
+  color: #57534e;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.nb-dismiss:hover {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* 即時浮動提示卡 (Toast) */
+.nb-toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(340px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 70;
+}
+
+.nb-toast {
+  padding: 13px 14px;
+  border: 2.5px solid #1d1a16;
+  border-radius: 16px;
+  background: #fffdf7;
+  color: #1d1a16;
+  box-shadow: 4px 4px 0 #1d1a16;
+  animation: nb-slide-in 0.2s ease-out;
+}
+
+.nb-toast-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.nb-toast-close {
+  border: none;
+  background: transparent;
+  color: #57534e;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.nb-toast-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.nb-toast-message {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.nb-toast-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@keyframes nb-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nb-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 手機寬度 (320px / 390px) 防超出螢幕 */
+@media (max-width: 520px) {
+  .nb-dropdown {
+    position: fixed;
+    top: 64px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .nb-toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}
