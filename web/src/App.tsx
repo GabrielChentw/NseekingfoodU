@@ -4,6 +4,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import type { Candidate, Profile } from "../../functions/src/contracts";
 import { SignIn } from "./auth/SignIn";
 import { FriendsPage } from "./social/FriendsPage";
+import { NotificationBell } from "./social/NotificationBell";
 import { FoodMap } from "./map/FoodMap";
 import { RoomPage } from "./room/RoomPage";
 import { auth, db, fixture } from "./lib/firebase";
@@ -60,9 +61,25 @@ export function App() {
 
   return <>
     <header className="site-header"><div className="header-inner">
-      <a href="#" className="brand" aria-label="返回首頁"><span className="brand-mark" aria-hidden="true">央</span>央大美食地圖</a>
+      <a href="#" className="brand" aria-label="返回首頁">
+        <span className="brand-mark" aria-hidden="true" style={{ background: "#ffffff", overflow: "hidden" }}>
+          <img
+            src="/brand-mascot.png"
+            alt=""
+            style={{ width: "92%", height: "92%", objectFit: "contain", display: "block" }}
+          />
+        </span>
+        央大美食地圖
+      </a>
       <div className="header-end">
         {fixture && <span className="dev-indicator">本機測試</span>}
+        {user && profile?.uid === user.uid && (
+          <NotificationBell
+            uid={profile.uid}
+            activeRoomId={roomId}
+            openRoom={id => { window.location.hash = "room/" + id; }}
+          />
+        )}
         {profile && <button className="link-button" onClick={() => { window.location.hash = ""; void signOut(auth); }}>登出</button>}
       </div>
     </div></header>
