@@ -1,6 +1,6 @@
 # NseekingfoodU 第一版進度
 
-更新日期 2026-12-20（台灣時間）
+更新日期 2026-12-22（台灣時間）
 
 [第一版設計稿](../specs/2026-12-01-ncu-food-map-design.md) · [系統架構與實作計畫](./2026-12-01-ncu-food-map-implementation-plan.md) · [Google 服務支線交接](./2026-12-01-google-services-handoff.md) · [Windows 本機啟動](../../../README.md#windows-本機啟動)
 
@@ -42,7 +42,7 @@ V01～V07 已合併到 `main`。兩條開發分支的測試與合流進度如下
 
 本機建置及 48 項驗收通過（8 項單元、29 項 Google 相關、8 項 Firebase 整合、3 項瀏覽器端到端測試）。新增 `tests/e2e/notifications.spec.ts` 驗證吉祥物圖像、即時邀請、通知未讀數、接受好友、Toast 入房、過期邀請及重開頁面後維持略過狀態。既有兩項四帳號揪團測試亦通過。後端第一次冷啟動逾時一項，預熱模擬器後重跑 8/8 通過。
 
-**部署狀態：卡住。** Google 模式 Hosting 已打包並驗證內容。執行 `firebase deploy --only hosting --project nseekingfoodu-trial-bd490 --non-interactive` 回傳 `Failed to authenticate, have you run firebase login?`。試用站仍為舊版。待具有試用專案 Hosting 部署權限的帳號完成 Firebase CLI 登入後發布，並實測正式站的通知功能。
+**部署狀態：已部署。** 2026-12-20 本機部署因 Firebase CLI 未登入而卡住，後續由 Google 服務負責人處理。2026-12-22 核對試用站的 JavaScript、CSS 與吉祥物圖檔，三項 SHA-256 均與本機已驗收的 Google 模式建置相符。正式站的多帳號通知流程仍待驗收。
 
 **共用介面** `59b86d5` 已由 [`e6a89dd`](https://github.com/GabrielChentw/NseekingfoodU/commit/e6a89dd33292a0f708ccb61228c3bb25d8e44884) 合併到 `main`。
 
@@ -54,11 +54,11 @@ V01～V07 已合併到 `main`。兩條開發分支的測試與合流進度如下
 
 | 項目 | 待設定或確認 |
 | --- | --- |
-| 試用專案存取 | Firebase CLI 需登入具有試用專案 Hosting 部署權限的 Google 帳號。Cloud Logging 需要日誌檢視權限，用以核對 Cloud Tasks 與 Scheduler。四帳號驗收需確認第四個帳號的瀏覽器設定檔。 |
-| 前端 Firebase 與 Maps | Google 登入及地圖已於試用站運作。新前端可使用既有試用 Firebase Web 與 Maps 公開設定打包。部署後需核對實際上線資源與新通知行為。 |
+| 試用專案存取 | Hosting 由 Google 服務負責人維護，已核對最新前端上線。Cloud Logging 需要日誌檢視權限，用以核對 Cloud Tasks 與 Scheduler。四帳號驗收需確認第四個帳號的瀏覽器設定檔。 |
+| 前端 Firebase 與 Maps | Google 登入及地圖已於試用站運作。新版通知與吉祥物的 Hosting 資源已核對相符，正式站通知操作待驗收。 |
 | Functions 與 Places | 試用站已顯示真實店家營業時間並在投票前排除打烊店家。後續核對部署版本、Places 實際用量及投票期間營業資格變更。 |
 | Cloud Tasks 與 IAM | 確認 `asia-east1` 有 `room-settlement` 佇列，或填入實際的 `CLOUD_TASKS_LOCATION` 與 `CLOUD_TASKS_QUEUE`。指定 `CLOUD_TASKS_INVOKER_SA`，取得私有 `handleRoomTask` 的 HTTPS 網址後填 `CLOUD_TASKS_TARGET_URL`。確認 Functions 的 Cloud Tasks Enqueuer 與 `iam.serviceAccounts.actAs` 權限、Cloud Tasks 服務代理的 OIDC 憑證權限，以及目標函式的 Cloud Run Invoker 綁定。 |
-| 部署資源 | Hosting 與主要 Functions 已上線並供三帳號驗收。確認 Firestore 觸發器的任務投遞、`recoverOverdue` 排程執行紀錄及新 Hosting 發布版本。 |
+| 部署資源 | Hosting 與主要 Functions 已上線並供三帳號驗收。新版 Hosting 已核對，待確認 Firestore 觸發器的任務投遞與 `recoverOverdue` 排程執行紀錄。 |
 
 三個帳號同一輪投票時，兩人選 7-11、一人未投，全部離開網站後於截止後回來均看到 7-11 ×2。接著兩人給 5 顆及 4 顆松果，第三人略過，下一輪熱搜榜由 6 顆增為 15 顆。太極飯糰休息中時未列出供投票。未授權請求呼叫餐廳清單及私有任務處理器分別回傳 401、403。仍需完成四人同輪即時開獎、打烊中途移除及雲端任務紀錄與用量驗收。 [本機驗收紀錄](https://github.com/GabrielChentw/NseekingfoodU/blob/9a6088f5cf82d42b64dfb13a71cc9e4fa56518f9/docs/superpowers/plans/2026-12-13-ncu-food-map-google-game-i01.md)
 
@@ -73,6 +73,7 @@ V01～V07 已合併到 `main`。兩條開發分支的測試與合流進度如下
 | 2026-12-13 | B 版與 Google 服務已合流並推送。8 項單元、29 項 Google 離線、8 項 Firebase 整合及 2 項四帳號驗收通過。 [`9a6088f`](https://github.com/GabrielChentw/NseekingfoodU/commit/9a6088f5cf82d42b64dfb13a71cc9e4fa56518f9) | I01 試用專案存取、環境設定、雲端資源確認及四帳號實測 | 照 I01 設定表準備試用部署，再走一次四帳號流程 |
 | 2026-12-15 | 試用站三帳號登入、營業篩選、離線逾時、×2 抽籤及松果榜增量 +9 實測通過 | 四人同輪開獎、投票中途打烊、Cloud Tasks／Scheduler 日誌、API 用量 | 補齊第四個測試帳號與雲端檢視權限 |
 | 2026-12-20 | [通知功能 PR #1](https://github.com/GabrielChentw/NseekingfoodU/pull/1) 已合併，建置、48 項本機驗收通過（含新增通知測試） | 新版 Hosting 部署及正式站通知驗收卡在 Firebase CLI 登入 | 具有試用專案 Hosting 部署權限的帳號登入後，發布及驗證新版本 |
+| 2026-12-22 | 試用站已更新通知功能及吉祥物，前端三項資源 SHA-256 與驗收建置一致，README 同步 | 正式站多帳號通知驗收及 I01 剩餘項目 | 完成四人雲端流程與任務日誌驗證 |
 
 ## 本機驗收證據
 
